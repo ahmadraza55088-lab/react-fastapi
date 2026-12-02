@@ -211,6 +211,7 @@ function Books() {
       <AddEdit
         isOpen={isAddEditModalOpen}
         onOpenChange={setIsAddEditModalOpen}
+        setData={setData}
       />
     </>
   );

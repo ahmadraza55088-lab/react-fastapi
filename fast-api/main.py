@@ -79,27 +79,40 @@ async def get_books():
     books = [dict(row) for row in rows]
     return books
 
-@app.post('/create-book')
+@app.post('/create-book', status_code=201)
 async def create_book(request_data: Book):
     with get_db_connection() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO books(name, description, author, price, type)
-                VALUES(?, ?, ?, ?, ?)
-                """,
-                (
-                    request_data.name,
-                    request_data.description,
-                    request_data.author,
-                    request_data.price,
-                    request_data.type,
-                ),
-            )
-            conn.commit()
+        cursor = conn.execute(
+            """
+            INSERT INTO books(name, description, author, price, type)
+            VALUES(?, ?, ?, ?, ?)
+            """,
+            (
+                request_data.name,
+                request_data.description,
+                request_data.author,
+                request_data.price,
+                request_data.type,
+            ),
+        )
+
+        conn.commit()
+
+        # Get newly created record ID
+        book_id = cursor.lastrowid
+
+        # Fetch the newly created record
+        res = conn.execute(
+            "SELECT * FROM books WHERE id = ?",
+            (book_id,)
+        )
+
+        created_book = dict(res.fetchone())
 
     return {
-        "status_code": 200,
-        "message": "New Book Added Successfuly!"
+        "status_code": 201,
+        "message": "New book added successfully!",
+        "data": created_book
     }
 
 

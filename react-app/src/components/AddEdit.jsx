@@ -1,37 +1,88 @@
 "use client";
+import { z } from "zod";
 import { useState } from "react";
 import { Modal } from "@heroui/react";
+import { bookSchema } from "../validations/bookSchema";
 
-function AddEdit({ isOpen, onOpenChange }) {
-  const [formData, setFormData] = useState({
+import { showToast } from "../toaster/notify";
+
+function AddEdit({ isOpen, onOpenChange, setData }) {
+  const initialFormData = {
     name: "",
     author: "",
     price: "",
     type: "",
     description: "",
-  });
+  };
+
+  const [formData, setFormData] = useState(initialFormData);
+  const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleForm(e) {
     e.preventDefault();
+
+    // Clear previous errors
+    setErrors({});
+
+    // Zod validation
+    const validation = bookSchema.safeParse(formData);
+
+    if (!validation.success) {
+      const tree = z.treeifyError(validation.error);
+
+      const formattedErrors = {};
+
+      Object.keys(tree.properties || {}).forEach((key) => {
+        formattedErrors[key] = tree.properties[key].errors[0] || "";
+      });
+
+      setErrors(formattedErrors);
+      return; // Stop further execution if validation fails
+    }
+
     try {
+      setIsSubmitting(true);
+
       const API_URL = "http://localhost:8000/create-book";
+
       const res = await fetch(API_URL, {
-        method: "post",
+        method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(validation.data),
       });
 
       const result = await res.json();
 
-      if (result.status_code == 200) {
-        alert(result.message);
+      if (!res.ok) {
+        throw new Error(result.detail || "Failed to create book");
+      }
+
+      if (result.status_code === 201) {
+        setData((prevData) => [...prevData, result.data]);
+
+        // alert(result.message);
+        showToast.success(result.message, {
+          position: "top-right",
+        });
+
+        setFormData(initialFormData);
+        setErrors({});
+        onOpenChange(false);
       } else {
-        console.error("Internal server error!");
+        showToast.error("Internal server error!", {
+          position: "top-right",
+        });
       }
     } catch (error) {
       console.error(error);
+      showToast.error(error.message || "Something went wrong!", {
+        position: "top-right",
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -42,7 +93,26 @@ function AddEdit({ isOpen, onOpenChange }) {
       ...prev,
       [name]: value,
     }));
+
+    // Remove field error when user starts correcting it
+    setErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
   }
+
+  const inputClass = (field) =>
+    `w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:ring-2 ${
+      errors[field]
+        ? "border-red-500 focus:border-red-500 focus:ring-red-100"
+        : "border-gray-300 focus:border-blue-500 focus:ring-blue-100"
+    }`;
+
+  const errorMessage = (field) =>
+    errors[field] && (
+      <p className="mt-1 text-xs font-medium text-red-500">{errors[field]}</p>
+    );
+
   return (
     <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Backdrop>
@@ -62,7 +132,7 @@ function AddEdit({ isOpen, onOpenChange }) {
             </Modal.Header>
 
             <Modal.Body className="px-6 py-4">
-              <form className="space-y-4" onSubmit={handleForm}>
+              <form className="space-y-4" onSubmit={handleForm} noValidate>
                 {/* Book Name */}
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700">
@@ -72,10 +142,11 @@ function AddEdit({ isOpen, onOpenChange }) {
                     type="text"
                     name="name"
                     placeholder="Enter book name"
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass("name")}
                     value={formData.name}
-                    onChange={(e) => onChangeInput(e)}
+                    onChange={onChangeInput}
                   />
+                  {errorMessage("name")}
                 </div>
 
                 {/* Author */}
@@ -87,10 +158,11 @@ function AddEdit({ isOpen, onOpenChange }) {
                     type="text"
                     name="author"
                     placeholder="Enter book author"
-                    className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={inputClass("author")}
                     value={formData.author}
-                    onChange={(e) => onChangeInput(e)}
+                    onChange={onChangeInput}
                   />
+                  {errorMessage("author")}
                 </div>
 
                 {/* Price & Type */}
@@ -104,10 +176,12 @@ function AddEdit({ isOpen, onOpenChange }) {
                       name="price"
                       placeholder="₹ 0.00"
                       min="0"
-                      className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      step="0.01"
+                      className={inputClass("price")}
                       value={formData.price}
-                      onChange={(e) => onChangeInput(e)}
+                      onChange={onChangeInput}
                     />
+                    {errorMessage("price")}
                   </div>
 
                   <div>
@@ -118,10 +192,11 @@ function AddEdit({ isOpen, onOpenChange }) {
                       type="text"
                       name="type"
                       placeholder="e.g. Fiction"
-                      className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      className={inputClass("type")}
                       value={formData.type}
-                      onChange={(e) => onChangeInput(e)}
+                      onChange={onChangeInput}
                     />
+                    {errorMessage("type")}
                   </div>
                 </div>
 
@@ -134,10 +209,11 @@ function AddEdit({ isOpen, onOpenChange }) {
                     name="description"
                     rows="4"
                     placeholder="Write a short description about the book..."
-                    className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className={`${inputClass("description")} resize-none`}
                     value={formData.description}
-                    onChange={(e) => onChangeInput(e)}
+                    onChange={onChangeInput}
                   />
+                  {errorMessage("description")}
                 </div>
 
                 {/* Actions */}
@@ -145,16 +221,18 @@ function AddEdit({ isOpen, onOpenChange }) {
                   <button
                     type="button"
                     onClick={() => onOpenChange(false)}
-                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                    disabled={isSubmitting}
+                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                   >
                     Cancel
                   </button>
 
                   <button
                     type="submit"
-                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                    disabled={isSubmitting}
+                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Add Book
+                    {isSubmitting ? "Saving..." : "Add Book"}
                   </button>
                 </div>
               </form>
