@@ -6,7 +6,7 @@ import { bookSchema } from "../validations/bookSchema";
 
 import { showToast } from "../toaster/notify";
 
-function AddEdit({ isOpen, onOpenChange, setData }) {
+function AddEdit({ isOpen, onOpenChange, setData, selectedEditBook }) {
   const initialFormData = {
     name: "",
     author: "",
@@ -15,9 +15,20 @@ function AddEdit({ isOpen, onOpenChange, setData }) {
     description: "",
   };
 
-  const [formData, setFormData] = useState(initialFormData);
+  const [formData, setFormData] = useState(() =>
+    selectedEditBook
+      ? {
+          name: selectedEditBook.name || "",
+          author: selectedEditBook.author || "",
+          price: selectedEditBook.price ? String(selectedEditBook.price) : "",
+          type: selectedEditBook.type || "",
+          description: selectedEditBook.description || "",
+        }
+      : initialFormData,
+  );
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isEditMode = !!selectedEditBook;
 
   async function handleForm(e) {
     e.preventDefault();
@@ -44,10 +55,15 @@ function AddEdit({ isOpen, onOpenChange, setData }) {
     try {
       setIsSubmitting(true);
 
-      const API_URL = "http://localhost:8000/create-book";
+      let API_URL;
+      if (isEditMode) {
+        API_URL = `http://localhost:8000/update/${selectedEditBook.id}`;
+      } else {
+        API_URL = "http://localhost:8000/create-book";
+      }
 
       const res = await fetch(API_URL, {
-        method: "POST",
+        method: isEditMode ? "PUT" : "POST",
         headers: {
           "Content-Type": "application/json",
         },
@@ -60,15 +76,25 @@ function AddEdit({ isOpen, onOpenChange, setData }) {
         throw new Error(result.detail || "Failed to create book");
       }
 
-      if (result.status_code === 201) {
-        setData((prevData) => [...prevData, result.data]);
+      if (result.status_code === 201 || result.status_code === 200) {
+        if (isEditMode) {
+          setData((prevData) =>
+            prevData.map((book) =>
+              book.id === result.data.id ? result.data : book,
+            ),
+          );
+        } else {
+          setData((prevData) => [...prevData, result.data]);
+        }
 
         // alert(result.message);
         showToast.success(result.message, {
           position: "top-right",
         });
 
-        setFormData(initialFormData);
+        if (!isEditMode) {
+          setFormData(initialFormData);
+        }
         setErrors({});
         onOpenChange(false);
       } else {
@@ -114,133 +140,135 @@ function AddEdit({ isOpen, onOpenChange, setData }) {
     );
 
   return (
-    <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Modal.Backdrop>
-        <Modal.Container>
-          <Modal.Dialog className="sm:max-w-[460px] rounded-2xl shadow-2xl">
-            <Modal.CloseTrigger />
+    <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
+      <Modal.Container>
+        <Modal.Dialog className="sm:max-w-[460px] rounded-2xl shadow-2xl">
+          <Modal.CloseTrigger />
 
-            <Modal.Header className="px-6 pt-6 pb-3">
+          <Modal.Header className="px-6 pt-6 pb-3">
+            <div>
+              <Modal.Heading className="text-xl font-bold text-gray-900">
+                {isEditMode ? "Edit Book" : "Add New Book"}
+              </Modal.Heading>
+              <p className="mt-1 text-sm text-gray-500">
+                Fill in the details below to add a new book.
+              </p>
+            </div>
+          </Modal.Header>
+
+          <Modal.Body className="px-6 py-4">
+            <form className="space-y-4" onSubmit={handleForm} noValidate>
+              {/* Book Name */}
               <div>
-                <Modal.Heading className="text-xl font-bold text-gray-900">
-                  Add New Book
-                </Modal.Heading>
-                <p className="mt-1 text-sm text-gray-500">
-                  Fill in the details below to add a new book.
-                </p>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Book Name
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Enter book name"
+                  className={inputClass("name")}
+                  value={formData.name}
+                  onChange={onChangeInput}
+                />
+                {errorMessage("name")}
               </div>
-            </Modal.Header>
 
-            <Modal.Body className="px-6 py-4">
-              <form className="space-y-4" onSubmit={handleForm} noValidate>
-                {/* Book Name */}
+              {/* Author */}
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Author
+                </label>
+                <input
+                  type="text"
+                  name="author"
+                  placeholder="Enter book author"
+                  className={inputClass("author")}
+                  value={formData.author}
+                  onChange={onChangeInput}
+                />
+                {errorMessage("author")}
+              </div>
+
+              {/* Price & Type */}
+              <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Book Name
+                    Price
+                  </label>
+                  <input
+                    type="number"
+                    name="price"
+                    placeholder="₹ 0.00"
+                    min="0"
+                    step="0.01"
+                    className={inputClass("price")}
+                    value={formData.price}
+                    onChange={onChangeInput}
+                  />
+                  {errorMessage("price")}
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                    Book Type
                   </label>
                   <input
                     type="text"
-                    name="name"
-                    placeholder="Enter book name"
-                    className={inputClass("name")}
-                    value={formData.name}
+                    name="type"
+                    placeholder="e.g. Fiction"
+                    className={inputClass("type")}
+                    value={formData.type}
                     onChange={onChangeInput}
                   />
-                  {errorMessage("name")}
+                  {errorMessage("type")}
                 </div>
+              </div>
 
-                {/* Author */}
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Author
-                  </label>
-                  <input
-                    type="text"
-                    name="author"
-                    placeholder="Enter book author"
-                    className={inputClass("author")}
-                    value={formData.author}
-                    onChange={onChangeInput}
-                  />
-                  {errorMessage("author")}
-                </div>
+              {/* Description */}
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  Description
+                </label>
+                <textarea
+                  name="description"
+                  rows="4"
+                  placeholder="Write a short description about the book..."
+                  className={`${inputClass("description")} resize-none`}
+                  value={formData.description}
+                  onChange={onChangeInput}
+                />
+                {errorMessage("description")}
+              </div>
 
-                {/* Price & Type */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                      Price
-                    </label>
-                    <input
-                      type="number"
-                      name="price"
-                      placeholder="₹ 0.00"
-                      min="0"
-                      step="0.01"
-                      className={inputClass("price")}
-                      value={formData.price}
-                      onChange={onChangeInput}
-                    />
-                    {errorMessage("price")}
-                  </div>
+              {/* Actions */}
+              <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => onOpenChange(false)}
+                  disabled={isSubmitting}
+                  className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
 
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                      Book Type
-                    </label>
-                    <input
-                      type="text"
-                      name="type"
-                      placeholder="e.g. Fiction"
-                      className={inputClass("type")}
-                      value={formData.type}
-                      onChange={onChangeInput}
-                    />
-                    {errorMessage("type")}
-                  </div>
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Description
-                  </label>
-                  <textarea
-                    name="description"
-                    rows="4"
-                    placeholder="Write a short description about the book..."
-                    className={`${inputClass("description")} resize-none`}
-                    value={formData.description}
-                    onChange={onChangeInput}
-                  />
-                  {errorMessage("description")}
-                </div>
-
-                {/* Actions */}
-                <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => onOpenChange(false)}
-                    disabled={isSubmitting}
-                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isSubmitting ? "Saving..." : "Add Book"}
-                  </button>
-                </div>
-              </form>
-            </Modal.Body>
-          </Modal.Dialog>
-        </Modal.Container>
-      </Modal.Backdrop>
-    </Modal>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="cursor-pointer rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmitting
+                    ? "Saving..."
+                    : isEditMode
+                      ? "Update Book"
+                      : "Add New Book"}
+                </button>
+              </div>
+            </form>
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
   );
 }
 

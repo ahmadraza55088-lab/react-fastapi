@@ -153,6 +153,14 @@ async def update_book(request_data: Book, book_id: int = Path(gt=0)):
         )
 
         conn.commit()
+
+        # Fetch the newly created record
+        res = conn.execute(
+            "SELECT * FROM books WHERE id = ?",
+            (book_id,)
+        )
+
+        updated_book = dict(res.fetchone())
     
     if cursor.rowcount == 0:
         raise HTTPException(
@@ -161,7 +169,9 @@ async def update_book(request_data: Book, book_id: int = Path(gt=0)):
         )
         
     return {
-        "message": "Successfully updated book!"
+        "status_code": 200,
+        "message": "Successfully updated book!",
+        "data": updated_book
     }
 
 @app.get('/book/')
