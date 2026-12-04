@@ -5,19 +5,18 @@ import AddEdit from "./AddEdit";
 function Books() {
   const [data, setData] = useState([]);
   const isAlreadyCall = useRef(false);
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBook, setSelectedBook] = useState(null);
   const [selectedEditBook, setSelectedEditBook] = useState(null);
-
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // API call
   async function getAllBooks() {
     if (isAlreadyCall.current) return;
     isAlreadyCall.current = true;
 
-    const API_URL = "http://localhost:8000/books";
+    const API_URL = `${import.meta.env.VITE_API_URL}/books`;
     const res = await fetch(API_URL);
     const result = await res.json();
     setData(result);
@@ -30,6 +29,30 @@ function Books() {
 
     initAPI();
   }, []);
+
+  async function searchFilter(inputValue) {
+    const searchTerm = inputValue.toLowerCase();
+    if (!searchTerm) return;
+    const API_URL = `${import.meta.env.VITE_API_URL}/search/?q=${searchTerm}`;
+    const res = await fetch(API_URL);
+    const result = await res.json();
+    setData(result);
+  }
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchQuery.length >= 3) {
+        searchFilter(searchQuery);
+      }
+    }, 500);
+
+    if (!searchQuery || searchQuery.length === 0 || searchQuery.length == "") {
+      isAlreadyCall.current = false;
+      getAllBooks();
+    }
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery]);
 
   function handleView(item) {
     setIsModalOpen(true);
@@ -52,7 +75,7 @@ function Books() {
 
       if (!isConfirmed) return;
 
-      const API_URL = `http://localhost:8000/delete/${id}`;
+      const API_URL = `${import.meta.env.VITE_API_URL}/delete/${id}`;
       const res = await fetch(API_URL, { method: "delete" });
       const result = await res.json();
       if (result.status_code == 200) {
@@ -92,17 +115,44 @@ function Books() {
             {/* Section Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
               <div>
-                <h2 className="text-base font-semibold text-slate-800">
-                  All Books
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Your complete book collection
-                </p>
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-semibold text-slate-800">
+                        All Books
+                      </h2>
+                    </div>
+                    <div>
+                      <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        {data.length} Records
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Your complete book collection
+                  </p>
+                </div>
               </div>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  placeholder="Search..."
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 pr-9 text-sm text-slate-700 placeholder:text-slate-400 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50"
+                />
 
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                {data.length} Records
-              </span>
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Clear search"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Responsive Books Grid */}

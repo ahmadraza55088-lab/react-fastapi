@@ -57,9 +57,9 @@ function AddEdit({ isOpen, onOpenChange, setData, selectedEditBook }) {
 
       let API_URL;
       if (isEditMode) {
-        API_URL = `http://localhost:8000/update/${selectedEditBook.id}`;
+        API_URL = `${import.meta.env.VITE_API_URL}/update/${selectedEditBook.id}`;
       } else {
-        API_URL = "http://localhost:8000/create-book";
+        API_URL = `${import.meta.env.VITE_API_URL}/create-book`;
       }
 
       const res = await fetch(API_URL, {

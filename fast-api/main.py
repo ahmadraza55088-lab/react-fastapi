@@ -174,7 +174,7 @@ async def update_book(request_data: Book, book_id: int = Path(gt=0)):
         "data": updated_book
     }
 
-@app.get('/book/')
+@app.get('/search/')
 async def search(q: str = Query(min_length=3)):
     search = f"%{q}%"
     with get_db_connection() as conn:
