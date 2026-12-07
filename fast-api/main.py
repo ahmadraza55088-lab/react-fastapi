@@ -1,50 +1,31 @@
-from fastapi import FastAPI, HTTPException, Path, Query
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Path, Query, Depends
 from fastapi.middleware.cors import CORSMiddleware
+
 from pydantic import BaseModel, ConfigDict, Field
 
-import sqlite3
-from contextlib import contextmanager, asynccontextmanager
+from sqlalchemy import select, or_
+from sqlalchemy.orm import Session
 
-# 1. Database connection manager
-@contextmanager
-def get_db_connection():
-    conn = sqlite3.connect("library.db")
-    conn.row_factory = sqlite3.Row
+from database import Base, engine, get_db
+import models
+import schemas
 
-    try:
-        yield conn
-    finally:
-        conn.close()
 
-# 2. Create table
-def create_tables():
-    with get_db_connection() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS books (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name TEXT NOT NULL,
-                    description TEXT,
-                    author TEXT NOT NULL,
-                    price REAL NOT NULL,
-                    type TEXT NOT NULL
-                )
-            """)
-
-# Fixed Lifespan Handler
+# Database initialization
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Runs on startup
-    create_tables()
+    Base.metadata.create_all(bind=engine)
     yield
-    # Runs on shutdown (optional cleanup goes here)
 
 
-# Pass lifespan into FastAPI()
 app = FastAPI(lifespan=lifespan)
 
 
+# CORS configuration
 origins = [
-    "http://localhost:5173",  # React Vite
+    "http://localhost:5173",
 ]
 
 app.add_middleware(
@@ -55,6 +36,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Request validation schema
 class Book(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -69,149 +52,145 @@ class Book(BaseModel):
 async def read_root():
     return {"message": "This is todo app"}
 
-@app.get('/books')
-async def get_books():
-    with get_db_connection() as conn:
-        res = conn.execute("SELECT * FROM books")
-        rows = res.fetchall()
 
-    # Convert sqlite3.Row objects into standard Python dicts so FastAPI can return JSON
-    books = [dict(row) for row in rows]
+# GET all books
+@app.get("/books", response_model=list[schemas.BookResponse])
+def get_books(db: Session = Depends(get_db)):
+    books = db.scalars(select(models.Book)).all()
     return books
 
-@app.post('/create-book', status_code=201)
-async def create_book(request_data: Book):
-    with get_db_connection() as conn:
-        cursor = conn.execute(
-            """
-            INSERT INTO books(name, description, author, price, type)
-            VALUES(?, ?, ?, ?, ?)
-            """,
-            (
-                request_data.name,
-                request_data.description,
-                request_data.author,
-                request_data.price,
-                request_data.type,
-            ),
-        )
 
-        conn.commit()
+# CREATE a new book
+@app.post(
+    "/create-book",
+    status_code=201,
+    response_model=schemas.BookActionResponse
+)
+def create_book(
+    request_data: Book,
+    db: Session = Depends(get_db)
+):
+    new_book = models.Book(
+        name=request_data.name,
+        description=request_data.description,
+        author=request_data.author,
+        price=request_data.price,
+        type=request_data.type
+    )
 
-        # Get newly created record ID
-        book_id = cursor.lastrowid
-
-        # Fetch the newly created record
-        res = conn.execute(
-            "SELECT * FROM books WHERE id = ?",
-            (book_id,)
-        )
-
-        created_book = dict(res.fetchone())
+    db.add(new_book)
+    db.commit()
+    db.refresh(new_book)
 
     return {
         "status_code": 201,
         "message": "New book added successfully!",
-        "data": created_book
+        "data": new_book
     }
 
 
-# Need to convert into Sqlite
-@app.delete('/delete/{book_id}')
-async def delete_book(book_id: int = Path(gt=0)):
-    with get_db_connection() as conn:
-        cursor = conn.execute(
-            "DELETE FROM books WHERE id = ?",
-            (book_id,)
-        )
-        conn.commit()
+# DELETE a book
+@app.delete(
+    "/delete/{book_id}",
+    response_model=schemas.MessageResponse
+)
+def delete_book(
+    book_id: int = Path(gt=0),
+    db: Session = Depends(get_db)
+):
+    book = db.get(models.Book, book_id)
 
-        if cursor.rowcount == 0:
-            raise HTTPException(
-                status_code=404,
-                detail="Book not found!"
-            )
-    
+    if book is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Book not found!"
+        )
+
+    db.delete(book)
+    db.commit()
+
     return {
         "status_code": 200,
         "message": "Successfully removed book!"
     }
 
-@app.put('/update/{book_id}')
-async def update_book(request_data: Book, book_id: int = Path(gt=0)):
-    with get_db_connection() as conn:
-        cursor = conn.execute(
-            "UPDATE books SET name = ?, description = ?, author = ?, price = ?, type = ? WHERE id = ?",
-            (
-                request_data.name,
-                request_data.description,
-                request_data.author,
-                request_data.price,
-                request_data.type,
-                book_id,
-            ),
-        )
 
-        conn.commit()
+# UPDATE a book
+@app.put(
+    "/update/{book_id}",
+    response_model=schemas.BookActionResponse
+)
+def update_book(
+    request_data: Book,
+    book_id: int = Path(gt=0),
+    db: Session = Depends(get_db)
+):
+    book = db.get(models.Book, book_id)
 
-        # Fetch the newly created record
-        res = conn.execute(
-            "SELECT * FROM books WHERE id = ?",
-            (book_id,)
-        )
-
-        updated_book = dict(res.fetchone())
-    
-    if cursor.rowcount == 0:
+    if book is None:
         raise HTTPException(
             status_code=404,
             detail="Book not found!"
         )
-        
+
+    book.name = request_data.name
+    book.description = request_data.description
+    book.author = request_data.author
+    book.price = request_data.price
+    book.type = request_data.type
+
+    db.commit()
+    db.refresh(book)
+
     return {
         "status_code": 200,
         "message": "Successfully updated book!",
-        "data": updated_book
+        "data": book
     }
 
-@app.get('/search/')
-async def search(q: str = Query(min_length=3)):
-    search = f"%{q}%"
-    with get_db_connection() as conn:
-        res = conn.execute(
-            """
-                SELECT * FROM books WHERE
-                type LIKE ? OR
-                name LIKE ? OR
-                author LIKE ?
-            """,
-            (
-                search,
-                search,
-                search,
-            ))
-        rows = res.fetchall()
-        books = [dict(row) for row in rows]
-        if len(books):
-            return books
-        else:
-            return {
-                "message": f"{q} No results found!",
-                "keyword": q
-            }
 
-@app.get('/book/{book_id}')
-async def get_book_by_id(book_id: int = Path(gt=0)):
+# SEARCH books
+@app.get("/search/")
+def search(
+    q: str = Query(min_length=3),
+    db: Session = Depends(get_db)
+):
+    search_term = f"%{q}%"
 
-    with get_db_connection() as conn:
-        res = conn.execute("SELECT * FROM books WHERE id = ?",(book_id,))
-        row = res.fetchone()
+    statement = select(models.Book).where(
+        or_(
+            models.Book.type.like(search_term),
+            models.Book.name.like(search_term),
+            models.Book.author.like(search_term)
+        )
+    )
 
-        if row is None:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Book with ID {book_id} not found!"
-            )
-        
-        return dict(row)
+    books = db.scalars(statement).all()
 
+    if books:
+        return books
+
+    return {
+        "message": f"{q} No results found!",
+        "keyword": q
+    }
+
+
+# GET a book by ID
+@app.get(
+    "/book/{book_id}",
+    response_model=schemas.BookResponse
+)
+def get_book_by_id(
+    book_id: int = Path(gt=0),
+    db: Session = Depends(get_db)
+):
+    book = db.get(models.Book, book_id)
+
+    if book is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Book with ID {book_id} not found!"
+        )
+
+    return book
