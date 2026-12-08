@@ -1,280 +1,82 @@
-# FastAPI – Learning & Practical Examples
+# FastAPI Books API
 
-A practical repository to learn **FastAPI** from fundamentals to advanced backend development using Python.
+A small FastAPI application organized using a layered architecture:
 
-This repository contains hands-on examples, code snippets, mini-projects, and practical exercises to understand FastAPI and modern REST API development.
+- **Router:** HTTP endpoints and HTTP error responses
+- **Service:** application/business logic
+- **Repository:** SQLAlchemy database operations
+- **Model:** database table mapping
+- **Schema:** Pydantic request validation and response serialization
+- **Database:** SQLAlchemy engine and request-scoped sessions
 
-## 🎯 Learning Objectives
+## Requirements
 
-- Understand FastAPI fundamentals and architecture.
-- Build REST APIs using Python and FastAPI.
-- Learn request handling, routing, and HTTP methods.
-- Implement request validation using Pydantic.
-- Work with path parameters, query parameters, and request bodies.
-- Handle errors and exceptions.
-- Integrate databases with FastAPI.
-- Implement authentication and authorization.
-- Understand middleware and dependency injection.
-- Write unit and integration tests.
-- Learn API documentation using Swagger and ReDoc.
-- Understand production deployment.
+- Python 3.10+
+- pip
 
-## 🛠️ Tech Stack
+## Setup (Windows CMD)
 
-- **Language:** Python
-- **Framework:** FastAPI
-- **Validation:** Pydantic
-- **ASGI Server:** Uvicorn
-- **Database:** SQLite, PostgreSQL
-- **ORM:** SQLAlchemy
-- **Authentication:** JWT, OAuth2
-- **Testing:** Pytest
-- **API Documentation:** Swagger UI, ReDoc
-- **Package Management:** pip / uv
+From the project root:
 
-## 📚 Learning Roadmap
-
-### 01. Python Fundamentals
-
-- Python variables and data types
-- Lists, tuples, sets, and dictionaries
-- Functions and modules
-- Classes and objects
-- Exception handling
-- File handling
-- Type hints
-- Async and await
-
-### 02. FastAPI Fundamentals
-
-- What is FastAPI?
-- FastAPI vs Flask vs Django
-- Creating your first FastAPI application
-- Running applications with Uvicorn
-- Understanding ASGI
-- Automatic API documentation
-- Project structure
-
-### 03. Routing & HTTP Methods
-
-- GET requests
-- POST requests
-- PUT requests
-- PATCH requests
-- DELETE requests
-- Route parameters
-- Query parameters
-- Multiple endpoints
-- HTTP status codes
-
-### 04. Request & Response Handling
-
-- Request body
-- Path parameters
-- Query parameters
-- Headers and cookies
-- Response models
-- Response status codes
-- Custom responses
-- JSON responses
-
-### 05. Pydantic & Data Validation
-
-- Pydantic BaseModel
-- Field validation
-- Required and optional fields
-- Default values
-- Email validation
-- Regex validation
-- Nested models
-- Custom validators
-- Serialization
-
-### 06. Dependency Injection
-
-- Understanding Depends()
-- Reusable dependencies
-- Database dependencies
-- Authentication dependencies
-- Dependency scopes
-- Dependency overrides
-
-### 07. Database Integration
-
-- SQLite integration
-- PostgreSQL integration
-- SQLAlchemy ORM
-- Database models
-- CRUD operations
-- Relationships
-- Database migrations using Alembic
-- Connection management
-
-### 08. Authentication & Authorization
-
-- Password hashing
-- JWT authentication
-- OAuth2 password flow
-- Access tokens
-- Refresh tokens
-- Role-based authorization
-- Protected routes
-
-### 09. Advanced FastAPI
-
-- Middleware
-- CORS configuration
-- Exception handlers
-- Background tasks
-- File uploads
-- Static files
-- WebSockets
-- Async database operations
-- Lifespan events
-- API versioning
-
-### 10. Testing
-
-- Introduction to Pytest
-- Testing API endpoints
-- TestClient
-- Unit testing
-- Integration testing
-- Mocking dependencies
-- Testing authentication
-
-### 11. Production & Deployment
-
-- Environment variables
-- Configuration management
-- Logging
-- Error handling
-- Docker integration
-- Production server configuration
-- Reverse proxy with Nginx
-- API security
-- Deployment best practices
-
-## 📂 Repository Structure
-
-```text
-fast-api/
-│
-├── 01-python-fundamentals/
-│
-├── 02-fastapi-fundamentals/
-│
-├── 03-routing-http-methods/
-│
-├── 04-request-response/
-│
-├── 05-pydantic-validation/
-│
-├── 06-dependency-injection/
-│
-├── 07-database-integration/
-│
-├── 08-authentication-authorization/
-│
-├── 09-advanced-fastapi/
-│
-├── 10-testing/
-│
-├── 11-production-deployment/
-│
-├── projects/
-│
-├── exercises/
-│
-└── README.md
+```bat
+py -m venv env
+call env\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
 ```
 
-## 🚀 Getting Started
+If you already have a virtual environment named `env`, activate it instead of creating another one.
 
-### 1. Clone the Repository
+## Setup (macOS/Linux)
 
 ```bash
-git clone <repository-url>
-cd fast-api
+python3 -m venv env
+source env/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
 ```
 
-### 2. Create a Virtual Environment
+## API documentation
 
-```bash
-python -m venv venv
-```
+Open:
 
-Activate the environment:
-
-**Windows:**
-
-```bash
-venv\Scripts\activate
-```
-
-**Linux / macOS:**
-
-```bash
-source venv/bin/activate
-```
-
-### 3. Install Dependencies
-
-```bash
-pip install fastapi uvicorn
-```
-
-### 4. Create Your First Application
-
-Create `main.py`:
-
-```python
-from fastapi import FastAPI
-
-app = FastAPI()
-
-@app.get("/")
-async def root():
-    return {"message": "Hello, FastAPI!"}
-```
-
-### 5. Run the Application
-
-```bash
-uvicorn main:app --reload
-```
-
-Open your browser:
-
-- Application: http://127.0.0.1:8000
 - Swagger UI: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
 
-## 💡 Practical Projects
+## Endpoints
 
-The repository will gradually include the following projects:
+| Method | URL | Purpose |
+|---|---|---|
+| GET | `/` | Health/root message |
+| GET | `/books` | List all books |
+| POST | `/create-book` | Create a book |
+| PUT | `/update/{book_id}` | Update a book |
+| DELETE | `/delete/{book_id}` | Delete a book |
+| GET | `/book/{book_id}` | Get one book |
+| GET | `/search/?q=Python` | Search by name, author, or type |
 
-1. **Todo API** – Basic CRUD operations.
-2. **User Management API** – Pydantic validation and user operations.
-3. **Authentication API** – JWT-based authentication.
-4. **Blog API** – Database relationships and CRUD.
-5. **E-commerce API** – Products, categories, orders, and users.
-6. **File Upload API** – Upload and manage files.
-7. **Background Task API** – Asynchronous background processing.
+## Example create/update body
 
-## 📖 Learning Approach
+```json
+{
+  "name": "Python Programming",
+  "description": "Learn Python programming from basics.",
+  "author": "John Smith",
+  "price": 599,
+  "type": "Programming"
+}
+```
 
-Each topic will include:
+## Database
 
-- Concept explanation
-- Practical code examples
-- Expected output
-- API testing examples
-- Common mistakes and solutions
-- Hands-on exercises
+SQLite database file `library.db` is created in the project root on first startup.
 
-## 🎯 Goal
+If you already have a `library.db`, put it in the project root before starting the application. The app reuses the existing `books` table when its schema is compatible.
 
-The ultimate goal of this repository is to gain practical knowledge of FastAPI and become confident in building scalable, maintainable, secure, and production-ready backend applications using Python.
+`Base.metadata.create_all()` creates missing tables; it does not alter existing table columns. Use Alembic migrations if the schema needs to change.
 
-**Learn by building. Practice by coding. Improve by solving problems.**
+## Notes
+
+- The API paths and the main response messages from the original app are preserved.
+- CORS currently allows `http://localhost:5173` for the React Vite frontend. Change this in `app/main.py` if your frontend uses another origin.
+- The database session is created per request and closed after the request completes.

@@ -37,16 +37,6 @@ app.add_middleware(
 )
 
 
-# Request validation schema
-class Book(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    name: str = Field(min_length=3, max_length=50)
-    description: str = Field(min_length=5, max_length=500)
-    author: str = Field(min_length=3, max_length=50)
-    price: int = Field(gt=0, le=100000)
-    type: str = Field(min_length=3, max_length=30)
-
 
 @app.get("/")
 async def read_root():
@@ -67,7 +57,7 @@ def get_books(db: Session = Depends(get_db)):
     response_model=schemas.BookActionResponse
 )
 def create_book(
-    request_data: Book,
+    request_data: schemas.Book,
     db: Session = Depends(get_db)
 ):
     new_book = models.Book(
@@ -121,7 +111,7 @@ def delete_book(
     response_model=schemas.BookActionResponse
 )
 def update_book(
-    request_data: Book,
+    request_data: schemas.Book,
     book_id: int = Path(gt=0),
     db: Session = Depends(get_db)
 ):
