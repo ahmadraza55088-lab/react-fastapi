@@ -3,9 +3,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.db.database import Base, engine
-# from src.models.book import Book  # noqa: F401 - registers model metadata
-from src.routers import book
+from db.database import Base, engine
+# from models.book import Book  # noqa: F401 - registers model metadata
+from routers import book
 
 
 @asynccontextmanager

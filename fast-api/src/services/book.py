@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
-from src.repositories import book as book_repository
-from src.schemas.book import BookCreate, BookUpdate
+from repositories import book as book_repository
+from schemas.book import BookCreate, BookUpdate
 
 
 def get_books_service(db: Session):
