@@ -1,7 +1,7 @@
 from sqlalchemy import Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.database import Base
+from src.db.database import Base
 
 
 class Book(Base):

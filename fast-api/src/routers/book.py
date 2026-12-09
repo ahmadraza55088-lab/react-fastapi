@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
-from app.db.database import get_db
-from app.schemas.book import (
+from src.db.database import get_db
+from src.schemas.book import (
     BookActionResponse,
     BookCreate,
     BookResponse,
@@ -10,7 +10,7 @@ from app.schemas.book import (
     MessageResponse,
     SearchNotFoundResponse,
 )
-from app.services import book as book_service
+from src.services import book as book_service
 
 router = APIRouter(tags=["Books"])
 

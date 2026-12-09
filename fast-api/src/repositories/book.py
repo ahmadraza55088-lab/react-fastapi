@@ -1,8 +1,8 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models.book import Book
-from app.schemas.book import BookCreate, BookUpdate
+from src.models.book import Book
+from src.schemas.book import BookCreate, BookUpdate
 
 
 def get_all(db: Session) -> list[Book]:
