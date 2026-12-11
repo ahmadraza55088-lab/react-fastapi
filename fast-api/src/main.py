@@ -1,24 +1,14 @@
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from db.database import Base, engine
-# from models.book import Book  # noqa: F401 - registers model metadata
 from routers import book
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    yield
-
+# Database schema is managed by Alembic: run `uv run alembic upgrade head`.
 
 app = FastAPI(
     title="Books API",
     description="Books CRUD API using FastAPI and SQLAlchemy layered architecture.",
     version="1.0.0",
-    lifespan=lifespan,
 )
 
 origins = ["http://localhost:5173"]
